@@ -1,0 +1,649 @@
+{
+  "entities": {
+    "AppConfigDoc": {
+      "title": "AppConfigDoc",
+      "description": "Publicly readable exam settings and institutional branding configuration (including PKBM logo URL).",
+      "type": "object",
+      "properties": {
+        "namaPkbm": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Name of the PKBM institution."
+        },
+        "tahunPelajaran": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "description": "Active academic year."
+        },
+        "semester": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "description": "Active semester label."
+        },
+        "batasKelulusan": {
+          "type": "number",
+          "description": "Minimum passing score threshold (1-100)."
+        },
+        "durasiUjianMenit": {
+          "type": "number",
+          "description": "Exam duration in minutes (5-300)."
+        },
+        "statusUjian": {
+          "type": "string",
+          "enum": ["Aktif", "Nonaktif"],
+          "description": "Global exam availability toggle."
+        },
+        "pengaturanRemedial": {
+          "type": "string",
+          "enum": ["Otomatis Jika Di Bawah Batas", "Tutup", "Terbuka Dengan Izin"],
+          "description": "Remedial exam policy."
+        },
+        "informasiAplikasi": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Public announcement displayed on student portal."
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 400000,
+          "description": "Institution logo URL or compressed base64 data URI."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "namaPkbm",
+        "tahunPelajaran",
+        "semester",
+        "batasKelulusan",
+        "durasiUjianMenit",
+        "statusUjian",
+        "pengaturanRemedial",
+        "informasiAplikasi",
+        "logoUrl",
+        "updatedAt"
+      ]
+    },
+    "AdminProfileDoc": {
+      "title": "AdminProfileDoc",
+      "description": "Authorized admin account registry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google account email."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name of the admin."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Fixed RBAC role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AvailabilityDoc": {
+      "title": "AvailabilityDoc",
+      "description": "Per-program/grade subject readiness counts (no answer keys or PII).",
+      "type": "object",
+      "properties": {
+        "gradeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Paket A", "Paket B", "Paket C"]
+        },
+        "kelas": {
+          "type": "integer"
+        },
+        "subjects": {
+          "type": "object",
+          "description": "Native map of subject name to active valid question count."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gradeId", "program", "kelas", "subjects", "updatedAt"]
+    },
+    "ExamPaperDoc": {
+      "title": "ExamPaperDoc",
+      "description": "Bundled 15 student-safe questions for one subject set (omits answer keys and explanations).",
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Paket A", "Paket B", "Paket C"]
+        },
+        "kelas": {
+          "type": "integer"
+        },
+        "mataPelajaran": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "statusAktif": {
+          "type": "boolean"
+        },
+        "questions": {
+          "type": "array",
+          "description": "Fixed-order list of up to 15 StudentQuestion objects."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["setId", "program", "kelas", "mataPelajaran", "statusAktif", "questions", "updatedAt"]
+    },
+    "QuestionAdminDoc": {
+      "title": "QuestionAdminDoc",
+      "description": "Full question record including answer key, explanation, and source reference for admins.",
+      "type": "object",
+      "properties": {
+        "idSoal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Paket A", "Paket B", "Paket C"]
+        },
+        "kelas": {
+          "type": "integer"
+        },
+        "mataPelajaran": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "nomorSoal": {
+          "type": "integer"
+        },
+        "narasi": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "pertanyaan": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "pilihanA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "pilihanB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "pilihanC": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "pilihanD": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "kunciJawaban": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"]
+        },
+        "pembahasan": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "sumberReferensi": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "tahunReferensi": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "statusAktif": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "idSoal",
+        "program",
+        "kelas",
+        "mataPelajaran",
+        "nomorSoal",
+        "narasi",
+        "pertanyaan",
+        "pilihanA",
+        "pilihanB",
+        "pilihanC",
+        "pilihanD",
+        "kunciJawaban",
+        "pembahasan",
+        "sumberReferensi",
+        "tahunReferensi",
+        "statusAktif",
+        "updatedAt"
+      ]
+    },
+    "ExamKeysDoc": {
+      "title": "ExamKeysDoc",
+      "description": "Answer key map for a single program/grade/subject set fetched only when grading an exam submission.",
+      "type": "object",
+      "properties": {
+        "setId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Paket A", "Paket B", "Paket C"]
+        },
+        "kelas": {
+          "type": "integer"
+        },
+        "mataPelajaran": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "keys": {
+          "type": "object",
+          "description": "Native map from question number string (1..15) to ChoiceKey (A..D)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["setId", "program", "kelas", "mataPelajaran", "keys", "updatedAt"]
+    },
+    "StudentRosterDoc": {
+      "title": "StudentRosterDoc",
+      "description": "Student roster record containing identity fields and special remedial flag.",
+      "type": "object",
+      "properties": {
+        "nis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "namaLengkap": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ttl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Paket A", "Paket B", "Paket C"]
+        },
+        "kelas": {
+          "type": "integer"
+        },
+        "izinRemedialKhusus": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nis",
+        "namaLengkap",
+        "ttl",
+        "program",
+        "kelas",
+        "izinRemedialKhusus",
+        "updatedAt"
+      ]
+    },
+    "RemedialGrantDoc": {
+      "title": "RemedialGrantDoc",
+      "description": "Non-PII lookup document indicating whether a NIS has special remedial permission.",
+      "type": "object",
+      "properties": {
+        "nisLower": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "izinRemedialKhusus": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nisLower", "izinRemedialKhusus", "updatedAt"]
+    },
+    "ExamAttemptDoc": {
+      "title": "ExamAttemptDoc",
+      "description": "Immutable student exam submission record stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "idTransaksi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "progressId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "namaLengkap": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ttl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "nisLower": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Paket A", "Paket B", "Paket C"]
+        },
+        "kelas": {
+          "type": "integer"
+        },
+        "mataPelajaran": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "jumlahBenar": {
+          "type": "integer"
+        },
+        "jumlahSalah": {
+          "type": "integer"
+        },
+        "jumlahKosong": {
+          "type": "integer"
+        },
+        "nilai": {
+          "type": "number"
+        },
+        "statusKelulusan": {
+          "type": "string",
+          "enum": ["LULUS", "REMEDIAL"]
+        },
+        "jenisUjian": {
+          "type": "string",
+          "enum": ["Utama", "Remedial"]
+        },
+        "percobaanKe": {
+          "type": "integer"
+        },
+        "jawabanSiswa": {
+          "type": "object",
+          "description": "Native map from question number to student choice."
+        },
+        "kunciJawaban": {
+          "type": "object",
+          "description": "Native map from question number to answer key."
+        },
+        "durasiPengerjaanDetik": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "idTransaksi",
+        "submissionId",
+        "progressId",
+        "timestamp",
+        "createdAt",
+        "namaLengkap",
+        "ttl",
+        "nis",
+        "nisLower",
+        "program",
+        "kelas",
+        "mataPelajaran",
+        "jumlahBenar",
+        "jumlahSalah",
+        "jumlahKosong",
+        "nilai",
+        "statusKelulusan",
+        "jenisUjian",
+        "percobaanKe",
+        "jawabanSiswa",
+        "kunciJawaban",
+        "durasiPengerjaanDetik"
+      ]
+    },
+    "StudentProgressDoc": {
+      "title": "StudentProgressDoc",
+      "description": "Non-PII subject completion summary per NIS, program, and grade.",
+      "type": "object",
+      "properties": {
+        "nisLower": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "program": {
+          "type": "string",
+          "enum": ["Paket A", "Paket B", "Paket C"]
+        },
+        "kelas": {
+          "type": "integer"
+        },
+        "subjects": {
+          "type": "object",
+          "description": "Native map keyed by subject name storing bestScore, lastScore, attemptCount, and lastSubmissionId."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nisLower", "program", "kelas", "subjects", "updatedAt"]
+    },
+    "ErrorLogDoc": {
+      "title": "ErrorLogDoc",
+      "description": "Diagnostic error log entries accessible to administrators.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": ["id", "timestamp", "createdAt", "context", "message"]
+    },
+    "SheetIntegrationDoc": {
+      "title": "SheetIntegrationDoc",
+      "description": "Admin-only linked Google Spreadsheet metadata for direct score synchronization.",
+      "type": "object",
+      "properties": {
+        "docId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["docId", "spreadsheetId", "spreadsheetTitle", "spreadsheetUrl", "lastSyncedAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/config/public": {
+      "schema": { "$ref": "#/entities/AppConfigDoc" },
+      "description": "Publicly readable application configuration and custom PKBM logo."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminProfileDoc" },
+      "description": "Authorized admin accounts keyed by UID."
+    },
+    "/availability/{gradeId}": {
+      "schema": { "$ref": "#/entities/AvailabilityDoc" },
+      "description": "Subject readiness counts per program and grade level."
+    },
+    "/exam_papers/{setId}": {
+      "schema": { "$ref": "#/entities/ExamPaperDoc" },
+      "description": "Active student-safe 15-question sets without answer keys."
+    },
+    "/questions_admin/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionAdminDoc" },
+      "description": "Full question bank documents including answer keys and explanations for admin management."
+    },
+    "/exam_keys/{setId}": {
+      "schema": { "$ref": "#/entities/ExamKeysDoc" },
+      "description": "Subject answer key map retrieved by ID only upon exam submission."
+    },
+    "/roster/{nisId}": {
+      "schema": { "$ref": "#/entities/StudentRosterDoc" },
+      "description": "Student roster containing PII (name, TTL, NIS) and special remedial permission."
+    },
+    "/remedial_grants/{nisId}": {
+      "schema": { "$ref": "#/entities/RemedialGrantDoc" },
+      "description": "Non-PII remedial permission lookup per NIS."
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttemptDoc" },
+      "description": "Individual student exam attempts written atomically with student_progress."
+    },
+    "/student_progress/{progressId}": {
+      "schema": { "$ref": "#/entities/StudentProgressDoc" },
+      "description": "Non-PII per-NIS subject attempt summaries for student status badges."
+    },
+    "/error_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ErrorLogDoc" },
+      "description": "Operational error logs readable only by admins."
+    },
+    "/integrations/{integrationId}": {
+      "schema": { "$ref": "#/entities/SheetIntegrationDoc" },
+      "description": "Admin-only Google Sheets link settings."
+    }
+  }
+}

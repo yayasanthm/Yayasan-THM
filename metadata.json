@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Ulangan Semester PKBM Muzakki",
+  "description": "Aplikasi ujian semester online untuk peserta didik Paket A, Paket B, dan Paket C PKBM Muzakki dengan penilaian otomatis, sistem remedial, bank soal terstruktur, dan dashboard admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

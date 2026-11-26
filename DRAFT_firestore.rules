@@ -1,0 +1,586 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL PRIMITIVES ====================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'yysnthm@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidProgram(p) {
+      return p in ['Paket A', 'Paket B', 'Paket C'];
+    }
+
+    function isValidKelas(k) {
+      return k is int && k >= 4 && k <= 12;
+    }
+
+    function isValidChoice(c) {
+      return c in ['A', 'B', 'C', 'D'];
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll([
+          'namaPkbm',
+          'tahunPelajaran',
+          'semester',
+          'batasKelulusan',
+          'durasiUjianMenit',
+          'statusUjian',
+          'pengaturanRemedial',
+          'informasiAplikasi',
+          'logoUrl',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'namaPkbm',
+          'tahunPelajaran',
+          'semester',
+          'batasKelulusan',
+          'durasiUjianMenit',
+          'statusUjian',
+          'pengaturanRemedial',
+          'informasiAplikasi',
+          'logoUrl',
+          'updatedAt'
+        ]) &&
+        data.namaPkbm is string && data.namaPkbm.size() >= 2 && data.namaPkbm.size() <= 120 &&
+        data.tahunPelajaran is string && data.tahunPelajaran.size() >= 4 && data.tahunPelajaran.size() <= 32 &&
+        data.semester is string && data.semester.size() >= 3 && data.semester.size() <= 32 &&
+        data.batasKelulusan is number && data.batasKelulusan >= 1 && data.batasKelulusan <= 100 &&
+        data.durasiUjianMenit is number && data.durasiUjianMenit >= 5 && data.durasiUjianMenit <= 300 &&
+        data.statusUjian in ['Aktif', 'Nonaktif'] &&
+        data.pengaturanRemedial in ['Otomatis Jika Di Bawah Batas', 'Tutup', 'Terbuka Dengan Izin'] &&
+        data.informasiAplikasi is string && data.informasiAplikasi.size() <= 1000 &&
+        data.logoUrl is string && data.logoUrl.size() <= 400000 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAdminProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAvailability(data, gradeId) {
+      return data.keys().hasAll(['gradeId', 'program', 'kelas', 'subjects', 'updatedAt']) &&
+        data.keys().hasOnly(['gradeId', 'program', 'kelas', 'subjects', 'updatedAt']) &&
+        isValidId(data.gradeId) &&
+        data.gradeId == gradeId &&
+        isValidProgram(data.program) &&
+        isValidKelas(data.kelas) &&
+        data.subjects is map && data.subjects.size() <= 15 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidExamPaper(data, setId) {
+      return data.keys().hasAll(['setId', 'program', 'kelas', 'mataPelajaran', 'statusAktif', 'questions', 'updatedAt']) &&
+        data.keys().hasOnly(['setId', 'program', 'kelas', 'mataPelajaran', 'statusAktif', 'questions', 'updatedAt']) &&
+        isValidId(data.setId) &&
+        data.setId == setId &&
+        isValidProgram(data.program) &&
+        isValidKelas(data.kelas) &&
+        data.mataPelajaran is string && data.mataPelajaran.size() >= 2 && data.mataPelajaran.size() <= 64 &&
+        data.statusAktif is bool &&
+        data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 15 &&
+        data.questions[0] is map &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidQuestionAdmin(data, questionId) {
+      return data.keys().hasAll([
+          'idSoal',
+          'program',
+          'kelas',
+          'mataPelajaran',
+          'nomorSoal',
+          'narasi',
+          'pertanyaan',
+          'pilihanA',
+          'pilihanB',
+          'pilihanC',
+          'pilihanD',
+          'kunciJawaban',
+          'pembahasan',
+          'sumberReferensi',
+          'tahunReferensi',
+          'statusAktif',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'idSoal',
+          'program',
+          'kelas',
+          'mataPelajaran',
+          'nomorSoal',
+          'narasi',
+          'pertanyaan',
+          'pilihanA',
+          'pilihanB',
+          'pilihanC',
+          'pilihanD',
+          'kunciJawaban',
+          'pembahasan',
+          'sumberReferensi',
+          'tahunReferensi',
+          'statusAktif',
+          'updatedAt'
+        ]) &&
+        isValidId(data.idSoal) &&
+        data.idSoal == questionId &&
+        isValidProgram(data.program) &&
+        isValidKelas(data.kelas) &&
+        data.mataPelajaran is string && data.mataPelajaran.size() >= 2 && data.mataPelajaran.size() <= 64 &&
+        data.nomorSoal is int && data.nomorSoal >= 1 && data.nomorSoal <= 15 &&
+        data.narasi is string && data.narasi.size() <= 4000 &&
+        data.pertanyaan is string && data.pertanyaan.size() >= 1 && data.pertanyaan.size() <= 2000 &&
+        data.pilihanA is string && data.pilihanA.size() >= 1 && data.pilihanA.size() <= 1000 &&
+        data.pilihanB is string && data.pilihanB.size() >= 1 && data.pilihanB.size() <= 1000 &&
+        data.pilihanC is string && data.pilihanC.size() >= 1 && data.pilihanC.size() <= 1000 &&
+        data.pilihanD is string && data.pilihanD.size() >= 1 && data.pilihanD.size() <= 1000 &&
+        isValidChoice(data.kunciJawaban) &&
+        data.pembahasan is string && data.pembahasan.size() <= 2000 &&
+        data.sumberReferensi is string && data.sumberReferensi.size() <= 500 &&
+        data.tahunReferensi is string && data.tahunReferensi.size() <= 32 &&
+        data.statusAktif is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidExamKeys(data, setId) {
+      return data.keys().hasAll(['setId', 'program', 'kelas', 'mataPelajaran', 'keys', 'updatedAt']) &&
+        data.keys().hasOnly(['setId', 'program', 'kelas', 'mataPelajaran', 'keys', 'updatedAt']) &&
+        isValidId(data.setId) &&
+        data.setId == setId &&
+        isValidProgram(data.program) &&
+        isValidKelas(data.kelas) &&
+        data.mataPelajaran is string && data.mataPelajaran.size() >= 2 && data.mataPelajaran.size() <= 64 &&
+        data.keys is map && data.keys.size() <= 15 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidRoster(data) {
+      return data.keys().hasAll([
+          'nis',
+          'namaLengkap',
+          'ttl',
+          'program',
+          'kelas',
+          'izinRemedialKhusus',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'nis',
+          'namaLengkap',
+          'ttl',
+          'program',
+          'kelas',
+          'izinRemedialKhusus',
+          'updatedAt'
+        ]) &&
+        data.nis is string && data.nis.size() >= 1 && data.nis.size() <= 64 &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 1 && data.namaLengkap.size() <= 120 &&
+        data.ttl is string && data.ttl.size() >= 1 && data.ttl.size() <= 120 &&
+        isValidProgram(data.program) &&
+        isValidKelas(data.kelas) &&
+        data.izinRemedialKhusus is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidRemedialGrant(data) {
+      return data.keys().hasAll(['nisLower', 'izinRemedialKhusus', 'updatedAt']) &&
+        data.keys().hasOnly(['nisLower', 'izinRemedialKhusus', 'updatedAt']) &&
+        data.nisLower is string && data.nisLower.size() >= 1 && data.nisLower.size() <= 64 &&
+        data.izinRemedialKhusus is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAttempt(data, attemptId) {
+      return data.keys().hasAll([
+          'idTransaksi',
+          'submissionId',
+          'progressId',
+          'timestamp',
+          'createdAt',
+          'namaLengkap',
+          'ttl',
+          'nis',
+          'nisLower',
+          'program',
+          'kelas',
+          'mataPelajaran',
+          'jumlahBenar',
+          'jumlahSalah',
+          'jumlahKosong',
+          'nilai',
+          'statusKelulusan',
+          'jenisUjian',
+          'percobaanKe',
+          'jawabanSiswa',
+          'kunciJawaban',
+          'durasiPengerjaanDetik'
+        ]) &&
+        data.keys().hasOnly([
+          'idTransaksi',
+          'submissionId',
+          'progressId',
+          'timestamp',
+          'createdAt',
+          'namaLengkap',
+          'ttl',
+          'nis',
+          'nisLower',
+          'program',
+          'kelas',
+          'mataPelajaran',
+          'jumlahBenar',
+          'jumlahSalah',
+          'jumlahKosong',
+          'nilai',
+          'statusKelulusan',
+          'jenisUjian',
+          'percobaanKe',
+          'jawabanSiswa',
+          'kunciJawaban',
+          'durasiPengerjaanDetik'
+        ]) &&
+        isValidId(data.idTransaksi) &&
+        isValidId(data.submissionId) &&
+        data.submissionId == attemptId &&
+        isValidId(data.progressId) &&
+        data.timestamp is string && data.timestamp.size() >= 10 && data.timestamp.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 1 && data.namaLengkap.size() <= 120 &&
+        data.ttl is string && data.ttl.size() >= 1 && data.ttl.size() <= 120 &&
+        data.nis is string && data.nis.size() >= 1 && data.nis.size() <= 64 &&
+        data.nisLower is string && data.nisLower.size() >= 1 && data.nisLower.size() <= 64 &&
+        isValidProgram(data.program) &&
+        isValidKelas(data.kelas) &&
+        data.mataPelajaran is string && data.mataPelajaran.size() >= 2 && data.mataPelajaran.size() <= 64 &&
+        data.jumlahBenar is int && data.jumlahBenar >= 0 && data.jumlahBenar <= 15 &&
+        data.jumlahSalah is int && data.jumlahSalah >= 0 && data.jumlahSalah <= 15 &&
+        data.jumlahKosong is int && data.jumlahKosong >= 0 && data.jumlahKosong <= 15 &&
+        (data.jumlahBenar + data.jumlahSalah + data.jumlahKosong) <= 15 &&
+        data.nilai is number && data.nilai >= 0 && data.nilai <= 100 &&
+        data.statusKelulusan in ['LULUS', 'REMEDIAL'] &&
+        data.jenisUjian in ['Utama', 'Remedial'] &&
+        data.percobaanKe is int && data.percobaanKe >= 1 && data.percobaanKe <= 100 &&
+        data.jawabanSiswa is map && data.jawabanSiswa.size() <= 15 &&
+        data.kunciJawaban is map && data.kunciJawaban.size() <= 15 &&
+        data.durasiPengerjaanDetik is int && data.durasiPengerjaanDetik >= 0 && data.durasiPengerjaanDetik <= 86400;
+    }
+
+    function isValidStudentProgress(data) {
+      return data.keys().hasAll(['nisLower', 'program', 'kelas', 'subjects', 'updatedAt']) &&
+        data.keys().hasOnly(['nisLower', 'program', 'kelas', 'subjects', 'updatedAt']) &&
+        data.nisLower is string && data.nisLower.size() >= 1 && data.nisLower.size() <= 64 &&
+        isValidProgram(data.program) &&
+        isValidKelas(data.kelas) &&
+        data.subjects is map && data.subjects.size() <= 15 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidErrorLog(data, logId) {
+      return data.keys().hasAll(['id', 'timestamp', 'createdAt', 'context', 'message']) &&
+        data.keys().hasOnly(['id', 'timestamp', 'createdAt', 'context', 'message']) &&
+        isValidId(data.id) &&
+        data.id == logId &&
+        data.timestamp is string && data.timestamp.size() >= 10 && data.timestamp.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time &&
+        data.context is string && data.context.size() >= 1 && data.context.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000;
+    }
+
+    // ==================== COLLECTION MATCH BLOCKS ====================
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /config/{configId} {
+      allow get: if isValidId(configId) && configId == 'public';
+      allow list: if false;
+      allow create: if isValidId(configId) &&
+        configId == 'public' &&
+        isValidAppConfig(incoming()) &&
+        isAdmin();
+      allow update: if isValidAppConfig(incoming()) &&
+        isValidId(configId) &&
+        configId == 'public' &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaPkbm',
+          'tahunPelajaran',
+          'semester',
+          'batasKelulusan',
+          'durasiUjianMenit',
+          'statusUjian',
+          'pengaturanRemedial',
+          'informasiAplikasi',
+          'logoUrl',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(uid) &&
+        isValidAdminProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        isBootstrappedAdmin();
+      allow update: if isValidAdminProfile(incoming(), uid) &&
+        isValidId(uid) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'updatedAt']) &&
+        isBootstrappedAdmin();
+      allow delete: if isBootstrappedAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    match /availability/{gradeId} {
+      allow get: if isValidId(gradeId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(gradeId) &&
+        isValidAvailability(incoming(), gradeId) &&
+        isAdmin();
+      allow update: if isValidAvailability(incoming(), gradeId) &&
+        isValidId(gradeId) &&
+        incoming().gradeId == existing().gradeId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['program', 'kelas', 'subjects', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(gradeId);
+    }
+
+    match /exam_papers/{setId} {
+      allow get: if isValidId(setId) && (existing().statusAktif == true || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(setId) &&
+        isValidExamPaper(incoming(), setId) &&
+        isAdmin();
+      allow update: if isValidExamPaper(incoming(), setId) &&
+        isValidId(setId) &&
+        incoming().setId == existing().setId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'program',
+          'kelas',
+          'mataPelajaran',
+          'statusAktif',
+          'questions',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(setId);
+    }
+
+    match /questions_admin/{questionId} {
+      allow get: if isAdmin() && isValidId(questionId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(questionId) &&
+        isValidQuestionAdmin(incoming(), questionId) &&
+        isAdmin();
+      allow update: if isValidQuestionAdmin(incoming(), questionId) &&
+        isValidId(questionId) &&
+        incoming().idSoal == existing().idSoal &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'program',
+          'kelas',
+          'mataPelajaran',
+          'nomorSoal',
+          'narasi',
+          'pertanyaan',
+          'pilihanA',
+          'pilihanB',
+          'pilihanC',
+          'pilihanD',
+          'kunciJawaban',
+          'pembahasan',
+          'sumberReferensi',
+          'tahunReferensi',
+          'statusAktif',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(questionId);
+    }
+
+    match /exam_keys/{setId} {
+      allow get: if isValidId(setId);
+      allow list: if false;
+      allow create: if isValidId(setId) &&
+        isValidExamKeys(incoming(), setId) &&
+        isAdmin();
+      allow update: if isValidExamKeys(incoming(), setId) &&
+        isValidId(setId) &&
+        incoming().setId == existing().setId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'program',
+          'kelas',
+          'mataPelajaran',
+          'keys',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(setId);
+    }
+
+    match /roster/{nisId} {
+      allow get: if isAdmin() && isValidId(nisId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(nisId) &&
+        isValidRoster(incoming()) &&
+        (incoming().izinRemedialKhusus == false || isAdmin());
+      allow update: if isValidRoster(incoming()) &&
+        isValidId(nisId) &&
+        (
+          (
+            incoming().nis == existing().nis &&
+            incoming().izinRemedialKhusus == existing().izinRemedialKhusus &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'namaLengkap',
+              'ttl',
+              'program',
+              'kelas',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().nis == existing().nis &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'namaLengkap',
+              'ttl',
+              'program',
+              'kelas',
+              'izinRemedialKhusus',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(nisId);
+    }
+
+    match /remedial_grants/{nisId} {
+      allow get: if isValidId(nisId);
+      allow list: if false;
+      allow create: if isValidId(nisId) &&
+        isValidRemedialGrant(incoming()) &&
+        isAdmin();
+      allow update: if isValidRemedialGrant(incoming()) &&
+        isValidId(nisId) &&
+        incoming().nisLower == existing().nisLower &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['izinRemedialKhusus', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(nisId);
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isAdmin() && isValidId(attemptId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(attemptId) &&
+        isValidAttempt(incoming(), attemptId) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/student_progress/$(incoming().progressId));
+      allow update: if isValidAttempt(incoming(), attemptId) &&
+        isValidId(attemptId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().submissionId == existing().submissionId &&
+        incoming().idTransaksi == existing().idTransaksi &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaLengkap',
+          'ttl',
+          'nilai',
+          'statusKelulusan'
+        ]) &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(attemptId);
+    }
+
+    match /student_progress/{progressId} {
+      allow get: if isValidId(progressId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(progressId) && isValidStudentProgress(incoming());
+      allow update: if isValidStudentProgress(incoming()) &&
+        isValidId(progressId) &&
+        (
+          (
+            incoming().nisLower == existing().nisLower &&
+            incoming().program == existing().program &&
+            incoming().kelas == existing().kelas &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['subjects', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nisLower',
+              'program',
+              'kelas',
+              'subjects',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(progressId);
+    }
+
+    match /error_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(logId) && isValidErrorLog(incoming(), logId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+  }
+}
